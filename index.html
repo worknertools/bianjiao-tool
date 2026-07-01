@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>边角图形</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Xerox Style Geometric Generator Pro</title>
+    <!-- 引入 OpenCV.js：使用更稳健的加载监听 -->
+    <script async src="https://docs.opencv.org/4.5.4/opencv.js" id="opencv-js"></script>
+    <style>
+        :root {
+            --bg: #0a0a0a;
+            --panel: #000000;
+            --accent: #ffffff;
+            --text: #aaaaaa;
+            --canvas-bg: #FFF9B1; 
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .sidebar {
+            width: 320px;
+            background-color: var(--panel);
+            border-right: 1px solid #222;
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            z-index: 10;
+            flex-shrink: 0;
+        }
+
+        /* 滚动条美化：兼容 Chrome/Safari */
+        .sidebar::-webkit-scrollbar { width: 4px; }
+        .sidebar::-webkit-scrollbar-track { background: transparent; }
+        .sidebar::-webkit-scrollbar-thumb { background: #333; border-radius: 10px; }
+
+        .control-group { display: flex; flex-direction: column; gap: 8px; }
+        .label-row { display: flex; justify-content: space-between; align-items: center; }
+        label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.2px; opacity: 0.8; }
+        .val-num { font-size: 14px; color: #fff; font-family: 'SF Mono', 'JetBrains Mono', Menlo, monospace; font-weight: bold; }
+
+        .upload-wrapper {
+            display: flex; background: #fff; align-items: center; justify-content: center;
+            height: 40px; padding: 0 10px; cursor: pointer; transition: background 0.2s; position: relative;
+        }
+        .upload-wrapper:hover { background: #ccc; }
+        .upload-text {
+            color: #000; font-weight: bold; font-size: 11px; text-transform: uppercase;
+            text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            width: 100%; padding: 0 20px;
+        }
+        .clear-icon { color: #666; font-size: 16px; padding: 4px; cursor: pointer; display: none; position: absolute; right: 8px; }
+
+        .colors-container { display: flex; flex-direction: row; gap: 12px; }
+        .color-item { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+        .color-control-wrap { display: flex; align-items: center; background: #1a1a1a; border: 1px solid #333; padding: 1px; }
+        .color-input-hex { background: transparent; border: none; color: #fff; font-family: monospace; font-size: 11px; width: 100%; height: 26px; outline: none; text-align: center; }
+        
+        input[type="color"] {
+            -webkit-appearance: none; border: none; width: 28px; height: 28px; background: none; cursor: pointer; padding: 0;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type="color"]::-webkit-color-swatch { border: none; }
+
+        /* 滑块全浏览器统一样式 */
+        input[type="range"] {
+            -webkit-appearance: none; width: 100%; height: 2px; background: #333; outline: none; margin: 15px 0;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 14px; height: 14px; background: #fff; border-radius: 50%; cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.4); }
+
+        .btn { background: #fff; color: #000; border: none; padding: 10px; font-weight: bold; cursor: pointer; text-transform: uppercase; font-size: 10px; transition: 0.2s; }
+        .btn:active { transform: translateY(1px); opacity: 0.8; }
+        .btn-outline { background: transparent; color: #fff; border: 1px solid #444; }
+        .btn-outline:hover { background: #1a1a1a; border-color: #666; }
+
+        .main { flex: 1; background-color: var(--canvas-bg); position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        canvas { 
+            object-fit: contain; 
+            image-rendering: -webkit-optimize-contrast; 
+            image-rendering: crisp-edges;
+            -ms-interpolation-mode: nearest-neighbor;
+        }
+
+        .sidebar-footer { margin-top: auto; padding-top: 15px; text-align: center; font-size: 8px; color: #444; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <div class="control-group">
+        <div class="upload-wrapper" id="uploadBtn">
+            <span id="uploadText" class="upload-text">上传图像 (Upload)</span>
+            <span id="clearImg" class="clear-icon">✕</span>
+        </div>
+        <input type="file" id="imgInput" accept="image/*" style="display:none">
+    </div>
+
+    <div class="control-group">
+        <div class="colors-container">
+            <div class="color-item">
+                <label>画布背景</label>
+                <div class="color-control-wrap">
+                    <input type="color" id="colorBg" value="#FFF9B1">
+                    <input type="text" id="colorBgText" class="color-input-hex" value="#FFF9B1" maxlength="7">
+                </div>
+            </div>
+            <div class="color-item">
+                <label>图形主色</label>
+                <div class="color-control-wrap">
+                    <input type="color" id="colorPaper" value="#000000">
+                    <input type="text" id="colorPaperText" class="color-input-hex" value="#000000" maxlength="7">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="control-group">
+        <div class="label-row">
+            <label>细节阈值</label>
+            <span class="val-num" id="val-threshold">220</span>
+        </div>
+        <input type="range" id="threshold" min="0" max="255" value="220">
+    </div>
+
+    <div class="control-group">
+        <div class="label-row">
+            <label>图形融合</label>
+            <span class="val-num" id="val-fusion">0</span>
+        </div>
+        <input type="range" id="fusion" min="0" max="300" value="0">
+    </div>
+
+    <div class="control-group">
+        <div class="label-row">
+            <label>切面硬度</label>
+            <span class="val-num" id="val-epsilon">15</span>
+        </div>
+        <input type="range" id="epsilon" min="1" max="100" value="15">
+    </div>
+
+    <div class="control-group">
+        <div class="label-row">
+            <label>平滑程度</label>
+            <span class="val-num" id="val-simplify">2</span>
+        </div>
+        <input type="range" id="simplify" min="0" max="15" value="2">
+    </div>
+
+    <div class="control-group">
+        <div class="label-row">
+            <label>缩放</label>
+            <span class="val-num" id="val-scale">0.8</span>
+        </div>
+        <input type="range" id="graphicScale" min="0.1" max="3.0" step="0.1" value="0.8">
+    </div>
+
+    <div class="control-group">
+        <label>导出 Export</label>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; gap: 6px;">
+                <button class="btn btn-outline" style="flex:1" id="saveJpgBtn">JPG</button>
+                <button class="btn btn-outline" style="flex:1" id="saveBtn">PNG</button>
+                <button class="btn btn-outline" style="flex:1" id="saveSvgBtn">SVG</button>
+            </div>
+            <button class="btn" style="background: #333; color: #fff; border: 1px solid #444;" id="randomBtn">随机配色 ( Random )</button>
+        </div>
+    </div>
+    <div class="sidebar-footer">2026 TYPE PLAY. ALL RIGHTS RESERVED.</div>
+</div>
+
+<div class="main" id="mainArea">
+    <canvas id="canvas"></canvas>
+</div>
+
+<script>
+    let cvReady = false;
+    let originalMat = null;     // 高清导出用
+    let previewMat = null;      // 实时丝滑计算用
+    let cachedPolygons = []; 
+    let renderPending = false;
+    let needsRecalc = true; 
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const mainArea = document.getElementById('mainArea');
+    const fileInput = document.getElementById('imgInput');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const clearImg = document.getElementById('clearImg');
+
+    // 适配 Safari 的 OpenCV 初始化
+    window.Module = {
+        onRuntimeInitialized: function() {
+            cvReady = true;
+            initCanvas();
+        }
+    };
+
+    function initCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = mainArea.getBoundingClientRect();
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+        canvas.style.width = rect.width + 'px';
+        canvas.style.height = rect.height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        requestRender(false);
+    }
+
+    function requestRender(recalc = true) {
+        if (recalc) needsRecalc = true;
+        if (renderPending) return;
+        renderPending = true;
+        // 使用 RAF 确保 60FPS 丝滑体验
+        window.requestAnimationFrame(() => {
+            render();
+            renderPending = false;
+        });
+    }
+
+    window.addEventListener('resize', initCanvas);
+
+    uploadBtn.addEventListener('click', (e) => {
+        if (e.target === clearImg) return;
+        fileInput.click();
+    });
+
+    clearImg.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fileInput.value = '';
+        if (originalMat) originalMat.delete();
+        if (previewMat) previewMat.delete();
+        originalMat = null; previewMat = null; cachedPolygons = [];
+        document.getElementById('uploadText').textContent = "上传图像 (Upload)";
+        clearImg.style.display = 'none';
+        requestRender(true);
+    });
+
+    fileInput.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        document.getElementById('uploadText').textContent = file.name;
+        clearImg.style.display = 'block';
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            const img = new Image();
+            img.onload = () => {
+                // 1. 创建高清导出 Mat
+                const hCanvas = document.createElement('canvas');
+                const maxDim = 1600;
+                let w = img.width, h = img.height;
+                if(w > maxDim || h > maxDim) { const r = Math.min(maxDim/w, maxDim/h); w *= r; h *= r; }
+                hCanvas.width = w; hCanvas.height = h;
+                const hCtx = hCanvas.getContext('2d');
+                hCtx.drawImage(img, 0, 0, w, h);
+                if(originalMat) originalMat.delete();
+                originalMat = cv.imread(hCanvas);
+
+                // 2. 创建实时预览用低分 Mat (保证滑块丝滑的核心)
+                const pCanvas = document.createElement('canvas');
+                const pDim = 800; // 预览尺寸限制在800以内
+                let pw = img.width, ph = img.height;
+                const pr = Math.min(pDim/pw, pDim/ph);
+                pCanvas.width = pw * pr; pCanvas.height = ph * pr;
+                const pCtx = pCanvas.getContext('2d');
+                pCtx.drawImage(img, 0, 0, pCanvas.width, pCanvas.height);
+                if(previewMat) previewMat.delete();
+                previewMat = cv.imread(pCanvas);
+
+                requestRender(true);
+            };
+            img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    };
+
+    function render() {
+        const dpr = window.devicePixelRatio || 1;
+        const logicalW = canvas.width / dpr;
+        const logicalH = canvas.height / dpr;
+
+        ctx.fillStyle = document.getElementById('colorBg').value;
+        ctx.fillRect(0, 0, logicalW, logicalH);
+
+        if (!cvReady || !previewMat) return;
+        
+        const thresholdValue = parseInt(document.getElementById('threshold').value);
+        const epsilon = parseFloat(document.getElementById('epsilon').value);
+        const simplify = parseInt(document.getElementById('simplify').value);
+        const fusion = parseInt(document.getElementById('fusion').value);
+        const scale = parseFloat(document.getElementById('graphicScale').value);
+
+        // 更新UI数值
+        document.getElementById('val-threshold').textContent = thresholdValue;
+        document.getElementById('val-epsilon').textContent = epsilon;
+        document.getElementById('val-simplify').textContent = simplify;
+        document.getElementById('val-fusion').textContent = fusion;
+        document.getElementById('val-scale').textContent = scale.toFixed(1);
+
+        if (needsRecalc) {
+            // 在低分预览矩阵上计算
+            let gray = new cv.Mat();
+            cv.cvtColor(previewMat, gray, cv.COLOR_RGBA2GRAY);
+            
+            if(simplify > 0) {
+                let s = simplify * 2 + 1;
+                cv.GaussianBlur(gray, gray, new cv.Size(s, s), 0);
+            }
+            if(fusion > 0) {
+                let k = Math.floor(fusion / 2) * 2 + 1;
+                cv.GaussianBlur(gray, gray, new cv.Size(k, k), 0);
+            }
+
+            let binary = new cv.Mat();
+            cv.threshold(gray, binary, Math.min(thresholdValue, 254), 255, cv.THRESH_BINARY_INV);
+            
+            let contours = new cv.MatVector();
+            let hierarchy = new cv.Mat();
+            cv.findContours(binary, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_TC89_L1);
+            
+            cachedPolygons = [];
+            for (let i = 0; i < contours.size(); ++i) {
+                let cnt = contours.get(i);
+                if (cv.contourArea(cnt) < (previewMat.cols * previewMat.rows * 0.0005)) { cnt.delete(); continue; }
+                let approx = new cv.Mat();
+                cv.approxPolyDP(cnt, approx, epsilon, true);
+                if (approx.rows > 2) {
+                    let pts = [];
+                    for (let j = 0; j < approx.rows; ++j) {
+                        pts.push({ x: approx.data32S[j * 2], y: approx.data32S[j * 2 + 1] });
+                    }
+                    cachedPolygons.push(pts);
+                }
+                approx.delete(); cnt.delete();
+            }
+            gray.delete(); binary.delete(); contours.delete(); hierarchy.delete();
+            needsRecalc = false;
+        }
+
+        // 绘制预览
+        const s = Math.min(logicalW / previewMat.cols, logicalH / previewMat.rows) * scale;
+        ctx.save();
+        ctx.translate(logicalW / 2, logicalH / 2);
+        ctx.scale(s, s);
+        ctx.translate(-previewMat.cols / 2, -previewMat.rows / 2);
+        ctx.fillStyle = document.getElementById('colorPaper').value;
+        for (let poly of cachedPolygons) {
+            ctx.beginPath();
+            ctx.moveTo(poly[0].x, poly[0].y);
+            for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+            ctx.closePath();
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    // 颜色同步逻辑
+    const syncColors = () => {
+        const bg = document.getElementById('colorBg').value.toUpperCase();
+        const paper = document.getElementById('colorPaper').value.toUpperCase();
+        document.getElementById('colorBgText').value = bg;
+        document.getElementById('colorPaperText').value = paper;
+        document.documentElement.style.setProperty('--canvas-bg', bg);
+        requestRender(false);
+    };
+
+    document.getElementById('colorBg').oninput = syncColors;
+    document.getElementById('colorPaper').oninput = syncColors;
+    
+    // 适配导出逻辑
+    async function download(format) {
+        if (!originalMat || cachedPolygons.length === 0) return;
+        
+        const exportLongSide = 4961; // A3 300DPI
+        const ratio = originalMat.cols / originalMat.rows;
+        let dw = ratio > 1 ? exportLongSide : Math.round(exportLongSide * ratio);
+        let dh = ratio > 1 ? Math.round(exportLongSide / ratio) : exportLongSide;
+
+        // 计算预览到导出的缩放比
+        const scaleFactor = dw / previewMat.cols;
+
+        if (format === 'svg') {
+            let p = "";
+            cachedPolygons.forEach(poly => {
+                const d = poly.map((pt, i) => `${i===0?'M':'L'}${(pt.x*scaleFactor).toFixed(1)},${(pt.y*scaleFactor).toFixed(1)}`).join('') + 'Z';
+                p += `<path d="${d}"/>`;
+            });
+            const svg = `<svg viewBox="0 0 ${dw} ${dh}" xmlns="http://www.w3.org/2000/svg" fill="${document.getElementById('colorPaper').value}">${p}</svg>`;
+            const blob = new Blob([svg], {type: 'image/svg+xml;charset=utf-8'});
+            saveAs(URL.createObjectURL(blob), `xerox_${Date.now()}.svg`);
+            return;
+        }
+
+        const eCanvas = document.createElement('canvas');
+        eCanvas.width = dw; eCanvas.height = dh;
+        const eCtx = eCanvas.getContext('2d');
+        if (format === 'jpg') {
+            eCtx.fillStyle = document.getElementById('colorBg').value;
+            eCtx.fillRect(0, 0, dw, dh);
+        }
+        eCtx.fillStyle = document.getElementById('colorPaper').value;
+        eCtx.scale(scaleFactor, scaleFactor);
+        cachedPolygons.forEach(poly => {
+            eCtx.beginPath();
+            eCtx.moveTo(poly[0].x, poly[0].y);
+            poly.slice(1).forEach(pt => eCtx.lineTo(pt.x, pt.y));
+            eCtx.closePath(); eCtx.fill();
+        });
+
+        const mime = format === 'png' ? 'image/png' : 'image/jpeg';
+        saveAs(eCanvas.toDataURL(mime, 0.92), `xerox_${Date.now()}.${format}`);
+    }
+
+    function saveAs(url, name) {
+        const a = document.createElement('a');
+        a.href = url; a.download = name;
+        document.body.appendChild(a); a.click();
+        setTimeout(() => document.body.removeChild(a), 100);
+    }
+
+    // 事件绑定
+    ['threshold', 'epsilon', 'simplify', 'fusion'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => requestRender(true));
+    });
+    document.getElementById('graphicScale').addEventListener('input', () => requestRender(false));
+    
+    document.getElementById('saveBtn').onclick = () => download('png');
+    document.getElementById('saveJpgBtn').onclick = () => download('jpg');
+    document.getElementById('saveSvgBtn').onclick = () => download('svg');
+    document.getElementById('randomBtn').onclick = () => {
+        const rc = () => '#' + Math.floor(Math.random()*16777215).toString(16).padStart(6, '0').toUpperCase();
+        document.getElementById('colorBg').value = rc();
+        document.getElementById('colorPaper').value = rc();
+        syncColors();
+    };
+
+    syncColors();
+</script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
